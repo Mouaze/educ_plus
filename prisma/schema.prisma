@@ -1,0 +1,141 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// -------------------------------------------------------------
+// Modèles : Acteurs principaux (Élèves, Parents, Profs, Écoles)
+// -------------------------------------------------------------
+
+model User {
+  id            String    @id @default(uuid())
+  email         String    @unique
+  passwordHash  String
+  role          String    @default("STUDENT") // STUDENT, TEACHER, PARENT, SCHOOL_ADMIN
+  
+  firstName     String?
+  lastName      String?
+  phone         String?
+  avatarUrl     String?
+  
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  studentProfile StudentProfile?
+  parentProfile  ParentProfile?
+  teacherProfile TeacherProfile?
+  schoolProfile  SchoolProfile?
+
+  sentMessages     Message[] @relation("SentMessages")
+  receivedMessages Message[] @relation("ReceivedMessages")
+}
+
+model StudentProfile {
+  id          String   @id @default(uuid())
+  userId      String   @unique
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  level       String   
+  schoolName  String?  
+  
+  parentId    String?
+  parent      ParentProfile? @relation(fields: [parentId], references: [id])
+}
+
+model ParentProfile {
+  id          String   @id @default(uuid())
+  userId      String   @unique
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  profession  String?
+  
+  children    StudentProfile[]
+}
+
+model TeacherProfile {
+  id              String   @id @default(uuid())
+  userId          String   @unique
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  bio             String?  
+  subjects        String   @default("[]") // Stocké en JSON str pour SQLite
+  levelsTaught    String   @default("[]") // Stocké en JSON str pour SQLite
+  hourlyRate      Float?   
+  location        String?  
+  isVerified      Boolean  @default(false)
+  rating          Float    @default(0) 
+  
+  documents       TeacherDocument[]
+  schoolAffiliations SchoolAffiliation[]
+}
+
+model TeacherDocument {
+  id               String   @id @default(uuid())
+  teacherProfileId String
+  teacher          TeacherProfile @relation(fields: [teacherProfileId], references: [id], onDelete: Cascade)
+  
+  title            String   
+  fileUrl          String   
+  type             String   // DIPLOMA, CV
+  isVerified       Boolean  @default(false)
+}
+
+model SchoolProfile {
+  id          String   @id @default(uuid())
+  userId      String   @unique 
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  name        String
+  description String?  
+  address     String?
+  city        String?
+  logoUrl     String?
+  
+  educationLevels String @default("[]") // JSON string
+  
+  affiliatedTeachers SchoolAffiliation[]
+}
+
+model SchoolAffiliation {
+  id               String   @id @default(uuid())
+  schoolId         String
+  school           SchoolProfile  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  teacherId        String
+  teacher          TeacherProfile @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  status           String   @default("PENDING") 
+  createdAt        DateTime @default(now())
+
+  @@unique([schoolId, teacherId])
+}
+
+model Message {
+  id          String   @id @default(uuid())
+  content     String   
+  
+  senderId    String
+  sender      User     @relation("SentMessages", fields: [senderId], references: [id])
+  
+  receiverId  String
+  receiver    User     @relation("ReceivedMessages", fields: [receiverId], references: [id])
+  
+  isRead      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+}
+
+model Resource {
+  id          String   @id @default(uuid())
+  title       String
+  description String?  
+  category    String   
+  subject     String   
+  price       Float    @default(0) 
+  fileUrl     String   
+  
+  authorId    String
+  
+  createdAt   DateTime @default(now())
+}
